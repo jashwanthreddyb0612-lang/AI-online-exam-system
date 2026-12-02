@@ -1,0 +1,30 @@
+body {
+    font-family: Arial, sans-serif;
+}
+
+.login-body {
+    background: linear-gradient(135deg, #e3f2fd, #f8f9fa);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.login-container {
+    width: 100%;
+    max-width: 430px;
+    padding: 20px;
+}
+
+.login-container .card {
+    border-radius: 12px;
+}
+
+.login-container .btn {
+    padding: 11px;
+    font-weight: bold;
+}
+
+.card {
+    border-radius: 10px;
+}

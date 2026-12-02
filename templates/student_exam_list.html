@@ -1,0 +1,62 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Available Examinations</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-dark bg-dark p-3">
+    <a class="navbar-brand" href="{% url 'student_dashboard' %}">
+        AI Examination System - Student
+    </a>
+    <form method="POST" action="{% url 'web_logout' %}">
+        {% csrf_token %}
+        <button class="btn btn-light" type="submit">Logout</button>
+    </form>
+</nav>
+
+<div class="container mt-5">
+    <h2>Available Examinations</h2>
+    <p class="text-muted">View your scheduled examinations.</p>
+
+    <div class="row mt-4">
+        {% for exam in exams %}
+        <div class="col-md-6 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title">{{ exam.title }}</h5>
+                    <p>{{ exam.description|default:"No description available." }}</p>
+                    <hr>
+                    <p><strong>Duration:</strong> {{ exam.duration_minutes }} minutes</p>
+                    <p><strong>Total Marks:</strong> {{ exam.total_marks }}</p>
+                    <p><strong>Starts:</strong> {{ exam.start_time }}</p>
+                    <p><strong>Ends:</strong> {{ exam.end_time }}</p>
+                    <form method="POST" action="{% url 'start_exam' exam.id %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-success">
+        Start Exam
+    </button>
+</form>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="alert alert-info">
+                No examinations are currently available.
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <a href="{% url 'student_dashboard' %}" class="btn btn-secondary mt-3">
+        Back to Dashboard
+    </a>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,283 @@
+{% load student_filters %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ exam.title }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-dark bg-dark p-3">
+    <span class="navbar-brand">{{ exam.title }}</span>
+    <span class="text-white">
+        Time Remaining: <strong id="timer">Loading...</strong>
+    </span>
+</nav>
+
+<div class="container mt-4 mb-5">
+    <div class="alert alert-warning">
+        Do not refresh or close this page during the examination.
+        Your answers will be saved when you submit.
+    </div>
+    <div class="card p-3 mb-4">
+    <h5>AI Webcam Monitoring</h5>
+    <video id="webcam" width="320" height="240"
+           autoplay muted playsinline></video>
+    <p id="cameraStatus">Starting camera...</p>
+</div>
+
+    <form method="POST" id="examForm"
+      data-save-url="{% url 'save_exam_answer' attempt.id %}">
+        {% csrf_token %}
+
+        {% for question in questions %}
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h5>
+                    Question {{ forloop.counter }}
+                    <span class="badge bg-secondary">
+                        {{ question.marks }} marks
+                    </span>
+                </h5>
+
+                <p class="mt-3">{{ question.question_text }}</p>
+
+                {% if question.question_type == 'TRUE_FALSE' %}
+                    <div class="form-check">
+                        <input class="form-check-input"
+                               type="radio"
+                               name="question_{{ question.id }}"
+                               value="TRUE"
+                               {% if saved_answers|get_item:question.id == 'TRUE' %}checked{% endif %}>
+                        <label class="form-check-label">True</label>
+                    </div>
+
+                    <div class="form-check">
+                        <input class="form-check-input"
+                               type="radio"
+                               name="question_{{ question.id }}"
+                               value="FALSE"
+                               {% if saved_answers|get_item:question.id == 'FALSE' %}checked{% endif %}>
+                        <label class="form-check-label">False</label>
+                    </div>
+                {% else %}
+                    
+
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio"
+                               name="question_{{ question.id }}" value="A"
+                               {% if saved_answers|get_item:question.id == 'A' %}checked{% endif %}>
+                        <label class="form-check-label">A. {{ question.option_a }}</label>
+                    </div>
+
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio"
+                               name="question_{{ question.id }}" value="B"
+                               {% if saved_answers|get_item:question.id == 'B' %}checked{% endif %}>
+                        <label class="form-check-label">B. {{ question.option_b }}</label>
+                    </div>
+
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio"
+                               name="question_{{ question.id }}" value="C"
+                               {% if saved_answers|get_item:question.id == 'C' %}checked{% endif %}>
+                        <label class="form-check-label">C. {{ question.option_c }}</label>
+                    </div>
+
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio"
+                               name="question_{{ question.id }}" value="D"
+                               {% if saved_answers|get_item:question.id == 'D' %}checked{% endif %}>
+                        <label class="form-check-label">D. {{ question.option_d }}</label>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+        {% empty %}
+        <div class="alert alert-info">
+            No questions have been added to this examination.
+        </div>
+        {% endfor %}
+
+        <button type="submit" class="btn btn-success btn-lg"
+                onclick="return confirm('Are you sure you want to submit the examination?')">
+            Submit Examination
+        </button>
+    </form>
+</div>
+
+<script>
+    let remaining = Number("{{ remaining_seconds }}");
+    const timer = document.getElementById("timer");
+    const examForm = document.getElementById("examForm");
+
+    let submitted = false;
+    const pendingSaves = new Set();
+
+    // Automatically save selected answers.
+    examForm.addEventListener("change", function(event) {
+        const input = event.target;
+
+        if (input.type !== "radio" || !input.checked || submitted) {
+            return;
+        }
+
+        const questionId = input.name.replace("question_", "");
+        const csrfToken = examForm.querySelector(
+            '[name="csrfmiddlewaretoken"]'
+        ).value;
+
+        const saveRequest = fetch(examForm.dataset.saveUrl, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-CSRFToken": csrfToken
+            },
+            body: new URLSearchParams({
+                question_id: questionId,
+                selected_answer: input.value
+            })
+        }).then(response => {
+            if (!response.ok) {
+                throw new Error("Answer could not be saved.");
+            }
+        }).catch(error => {
+            alert(error.message);
+        });
+
+        pendingSaves.add(saveRequest);
+
+        saveRequest.finally(() => {
+            pendingSaves.delete(saveRequest);
+        });
+    });
+
+    // Wait for pending answer saves before submitting.
+    examForm.addEventListener("submit", async function(event) {
+        if (submitted) {
+            event.preventDefault();
+            return;
+        }
+
+        submitted = true;
+
+        if (pendingSaves.size > 0) {
+            event.preventDefault();
+            await Promise.all([...pendingSaves]);
+            HTMLFormElement.prototype.submit.call(examForm);
+        }
+    });
+
+    // Countdown timer.
+    function updateTimer() {
+        const minutes = Math.floor(remaining / 60);
+        const seconds = remaining % 60;
+
+        timer.textContent =
+            String(minutes).padStart(2, "0") + ":" +
+            String(seconds).padStart(2, "0");
+
+        if (remaining <= 0) {
+            if (!submitted) {
+                examForm.requestSubmit();
+            }
+            return;
+        }
+
+        remaining--;
+    }
+
+    updateTimer();
+    setInterval(updateTimer, 1000);
+</script>
+<script>
+const video = document.getElementById("webcam");
+const statusText = document.getElementById("cameraStatus");
+const csrf = document.querySelector(
+    '[name="csrfmiddlewaretoken"]'
+).value;
+
+const monitorUrl = "{% url 'webcam-monitor' %}";
+const attemptId = "{{ attempt.id }}";
+const lastLogged = {};
+
+async function sendMonitorData(data) {
+    const body = new URLSearchParams({
+        attempt_id: attemptId,
+        ...data
+    });
+
+    return fetch(monitorUrl, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+            "X-CSRFToken": csrf,
+            "Content-Type": "application/x-www-form-urlencoded"
+        },
+        body
+    });
+}
+
+function logViolation(type) {
+    const now = Date.now();
+
+    if (now - (lastLogged[type] || 0) < 15000) return;
+
+    lastLogged[type] = now;
+
+    if (type === "TAB_SWITCH") {
+        sendMonitorData({activity_type: type});
+    }
+}
+
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) logViolation("TAB_SWITCH");
+});
+
+async function startCamera() {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: true
+        });
+
+        video.srcObject = stream;
+        statusText.textContent = "Camera monitoring active.";
+
+        const canvas = document.createElement("canvas");
+        const context = canvas.getContext("2d");
+
+        setInterval(async () => {
+            if (submitted || video.readyState < 2) return;
+
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            context.drawImage(video, 0, 0);
+
+            const image = canvas.toDataURL("image/jpeg", 0.6);
+
+            try {
+                const response = await sendMonitorData({image});
+                const data = await response.json();
+
+                if (data.violation) {
+                    logViolation(data.violation);
+                    statusText.textContent =
+                        "Warning: " + data.violation;
+                }
+            } catch (error) {
+                statusText.textContent = "Monitoring connection error.";
+            }
+        }, 5000);
+
+    } catch (error) {
+        statusText.textContent = "Camera access denied or unavailable.";
+    }
+}
+
+startCamera();
+</script>
+</body>
+</html>
